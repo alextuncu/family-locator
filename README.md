@@ -97,7 +97,11 @@ GPS is only as good as the phone's view of the sky. Inside buildings, a location
 
 ### Add the map to a dashboard
 
-The map card is included and loads by itself. Edit a dashboard, then **Add card → Manual**, and paste:
+The map card is included and loads by itself. Edit a dashboard, then **Add card → Family Locator** and fill in the form.
+On a *sections* dashboard, the **Layout** tab sets its width and height (default: 12 columns by 8 rows).
+When the map sits on top (a narrow card, or `layout: stacked`) it needs some height of its own, so a very short card
+scrolls instead of squeezing the map. Give it about 8 rows or more.
+To use YAML instead, choose **Add card → Manual** and paste:
 
 ```yaml
 type: custom:people-map-card

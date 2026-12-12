@@ -692,6 +692,7 @@
   class PeopleMapCard extends HTMLElement {
     setConfig(c) {
       this._config = Object.assign({ hours: 24 }, c || {});
+      this._applyGridHeight();
       this._hours = Number(this._config.hours) || 24;
       let m = null;
       try { m = localStorage.getItem('familyLocator.mode'); } catch (e) { m = null; }
@@ -738,7 +739,26 @@
       this._qt = setTimeout(() => { this._qt = null; this._update(); }, this._mapReady ? 1000 : 50);
     }
     getCardSize() { return 10; }
+    // Sections layout: a default size (12 columns wide, 8 rows high) that the Layout tab can change.
+    getGridOptions() { return { columns: 12, rows: 8, min_columns: 4, min_rows: 4 }; }
+    static getConfigElement() { return document.createElement('people-map-card-editor'); }
+    static getStubConfig() { return {}; }
+    // In a sections dashboard the row count from the Layout tab becomes the card's height
+    // (HA rows are 56 px with an 8 px gap); percentage heights don't resolve there.
+    _applyGridHeight() {
+      const r = this._config && this._config.grid_options && this._config.grid_options.rows;
+      let rows = typeof r === 'number' && r > 0 ? r : 0;
+      if (!rows && !(this._config && this._config.grid_options && this._config.grid_options.rows === 'auto')) {
+        for (let n = this; n; n = n.parentNode || n.host) {
+          if (n.tagName === 'HUI-SECTION' || n.tagName === 'HUI-GRID-SECTION') { rows = this.getGridOptions().rows; break; }
+        }
+      }
+      this.style.height = rows ? `${rows * 56 + (rows - 1) * 8}px` : '';
+      this.style.overflow = rows ? 'auto' : '';
+      if (this._mapObj) setTimeout(() => this._mapObj.resize(), 150);
+    }
     connectedCallback() {
+      this._applyGridHeight();
       clearInterval(this._tick);
       this._tick = setInterval(() => { if (this._vis === false) return; this._sig = ''; this._update(); }, 30000);
       if (this._mapObj) setTimeout(() => this._mapObj.resize(), 150);
@@ -2676,7 +2696,60 @@
     }
   }
 
+  // Visual editor: the card's options as a form, so nothing has to be typed as YAML.
+  const LANG_NAMES = { de: 'Deutsch', es: 'Español', fr: 'Français', it: 'Italiano', nl: 'Nederlands', pt: 'Português', pl: 'Polski', sv: 'Svenska', da: 'Dansk', nb: 'Norsk', fi: 'Suomi', cs: 'Čeština', en: 'English' };
+  const EDITOR_DEFAULTS = { hours: 24, map_mode: 'sat', on_person_tap: 'follow', layout: 'auto', units: 'auto', language: 'auto', map_only: false };
+
+  class PeopleMapCardEditor extends HTMLElement {
+    setConfig(c) {
+      this._config = c || {};
+      this._render();
+    }
+    set hass(h) {
+      this._hass = h;
+      if (this._form) this._form.hass = h;
+    }
+    _schema() {
+      const sel = (options) => ({ select: { mode: 'dropdown', options } });
+      return [
+        { name: 'title', selector: { text: {} } },
+        { name: 'map_mode', selector: sel([{ value: 'map', label: tr('Map') }, { value: 'sat', label: tr('Satellite') }, { value: '3d', label: tr('3D') }]) },
+        { name: 'hours', selector: sel([{ value: '24', label: tr('24h') }, { value: '72', label: tr('3d') }, { value: '168', label: tr('7d') }]) },
+        { name: 'exclude', selector: { entity: { multiple: true, domain: 'person' } } },
+        { name: 'trackers', selector: { entity: { multiple: true, domain: 'device_tracker' } } },
+        { name: 'map_only', selector: { boolean: {} } },
+        { name: 'layout', selector: sel([{ value: 'auto', label: tr('Automatic') }, { value: 'stacked', label: tr('Map on top') }, { value: 'side', label: tr('Side by side') }]) },
+        { name: 'on_person_tap', selector: sel([{ value: 'follow', label: tr('Follow live') }, { value: 'trail', label: tr('Show all trips') }]) },
+        { name: 'units', selector: sel([{ value: 'auto', label: tr('Automatic') }, { value: 'metric', label: 'km' }, { value: 'imperial', label: tr('miles') }]) },
+        { name: 'language', selector: sel([{ value: 'auto', label: tr('Automatic') }, ...Object.entries(LANG_NAMES).map(([value, label]) => ({ value, label }))]) },
+      ];
+    }
+    _render() {
+      if (!this._form) {
+        this._form = document.createElement('ha-form');
+        const labels = { title: 'Title', map_mode: 'Map', hours: 'Trip history', exclude: 'People to hide', trackers: 'Other trackers on the map', map_only: 'Map only', layout: 'Layout', on_person_tap: 'Tapping a person', units: 'Units', language: 'Language' };
+        this._form.computeLabel = (s) => tr(labels[s.name] || s.name);
+        this._form.addEventListener('value-changed', (e) => this._changed(e.detail.value));
+        this.appendChild(this._form);
+      }
+      this._form.hass = this._hass;
+      this._form.schema = this._schema();
+      this._form.data = { ...EDITOR_DEFAULTS, ...this._config, hours: String(this._config.hours || EDITOR_DEFAULTS.hours) };
+    }
+    _changed(v) {
+      const out = { ...this._config };
+      for (const [k, val] of Object.entries(v)) {
+        const empty = val === '' || val == null || (Array.isArray(val) && !val.length);
+        if (empty || (String(val) === String(EDITOR_DEFAULTS[k]) && !(k in this._config))) delete out[k];
+        else out[k] = k === 'hours' ? Number(val) : val;
+      }
+      this._config = out;
+      this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: out }, bubbles: true, composed: true }));
+    }
+  }
+
   if (!customElements.get('people-map-card')) customElements.define('people-map-card', PeopleMapCard);
+  if (!customElements.get('people-map-card-editor')) customElements.define('people-map-card-editor', PeopleMapCardEditor);
   window.customCards = window.customCards || [];
   window.customCards.push(
     { type: 'people-map-card', name: 'Family Locator', description: 'Private family locator: live map, trips, alerts, crash check and phone setup links' }

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+- **Visual editor and sizing for the card.** The card can now be set up from **Edit → Add card** with a form (title,
+  map type, trip history, people to hide, other trackers, layout, units, language) instead of YAML.
+- **Sections dashboards:** the card has a default size of 12 columns by 8 rows and can be resized from the
+  **Layout** tab (minimum 4 columns by 4 rows). The card's height follows the rows you choose. With the map on top
+  it keeps a minimum map height, so a very short card scrolls.
+
 ## 0.6.0
 - **iPhones with Find My.** An iPhone can be located through Apple's Find My, either as a **backup for OwnTracks**
   (recommended) or as the person's **only** source. Find My keeps working even if someone closes all their apps.
