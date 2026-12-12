@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+- **Ask for location now.** In **Phones**, tap a person, then **Ask for location now** to ask their phone's Home Assistant
+  app for a new location (and, for an iPhone with Find My, ask for a fresh fix) when their dot looks stuck. Admins only; once a minute per person.
+  OwnTracks itself can't be asked from outside, so this needs the Home Assistant app or Find My.
+
 ## 0.6.0
 - **iPhones with Find My.** An iPhone can be located through Apple's Find My, either as a **backup for OwnTracks**
   (recommended) or as the person's **only** source. Find My keeps working even if someone closes all their apps.

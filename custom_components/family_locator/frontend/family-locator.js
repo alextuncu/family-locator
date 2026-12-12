@@ -1892,6 +1892,20 @@
         } catch (e) { this._flash = tr("Couldn't create the link: {err}", { err: ((e && e.message) || e) }); }
         return this._showForm();
       }
+      if (act === 'fl-ask') {
+        const m = (this._fl || []).find((x) => x.id === el.dataset.id);
+        if (!m) return;
+        const first = m.name.split(' ')[0];
+        try {
+          const r = await h.callWS({ type: 'family_locator/request_update', member: m.id });
+          this._flash = r.cooldown ? tr('Already asked a moment ago. Give {name} a minute.', { name: first })
+            : r.via.length ? tr("Asked {name}'s phone for a fresh location.", { name: first })
+            : tr("Can't ask {name}'s phone: it has no Home Assistant app or Find My.", { name: first });
+        } catch (e) { this._flash = tr("That didn't work: {err}", { err: ((e && e.message) || e) }); }
+        this._flAt = 0;
+        this._sig = '';
+        return this._update();
+      }
       if (act === 'fm-stop') {
         const m = (this._fl || []).find((x) => x.id === el.dataset.id);
         if (!m) return;
@@ -2298,6 +2312,7 @@
           ${ro ? `<div class="phx">${this._fmLine(m)}<div class="pw"><ha-icon icon="${SRC_ICON[kind] || SRC_ICON.other}" style="--mdc-icon-size:15px;vertical-align:-2px"></ha-icon> ${esc([SRC[kind] || SRC.other, ot ? plat : '', ot ? (m.encrypted ? '🔒 ' + tr('encrypted') : tr('not encrypted yet')) : tr('not encrypted')].filter(Boolean).join(' · '))}</div><div class="row">
             ${ot ? `<button class="btn small ghost" data-act="fl-link" data-id="${esc(m.id)}">${again ? tr('Tap again') : m.connected ? tr('New phone') : tr('Send link')}</button>` : ''}
             <button class="btn small ghost" data-act="src-open" data-id="${esc(m.id)}">${tr('Change source')}</button>
+            <button class="btn small ghost" data-act="fl-ask" data-id="${esc(m.id)}">${tr('Ask for location now')}</button>
             ${this._fmButtons(m)}
             <button class="btn small ghost danger" data-act="fl-del" data-id="${esc(m.id)}">${del ? tr('Tap again') : tr('Remove')}</button></div></div>` : ''}
         </div>`;

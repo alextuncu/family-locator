@@ -154,6 +154,21 @@ Phones → the person → **Add Find My backup**): they sign in to their own App
 OwnTracks ever stops, Find My keeps them on the map and they're reminded to open it. You never see their Apple
 password. Details and trade-offs: **[docs/find-my.md](docs/find-my.md)**.
 
+### When a dot looks stuck: Ask for location now
+
+In **Phones**, tap the person, then **Ask for location now** (admins only, once a minute per person). Family Locator
+sends the Home Assistant app on that phone a `request_location_update` command, and the new position shows up on the
+map within seconds. If the person is also set up with Find My, an iPhone fix is requested as well. OwnTracks can't be
+asked from outside, so a phone with neither the Home Assistant app nor Find My gets a message saying so.
+
+For the Home Assistant app to answer, **on that phone**:
+- the app is linked to the person (Settings → People) and Home Assistant has a `notify.mobile_app_<phone>` service;
+- Android: **Settings → Companion app → Manage sensors → Location sensors → Background location** is on, the app has
+  **Allow all the time** and **Use precise location**, and battery use is **Unrestricted**. With only approximate
+  location the phone reports about 100 m accuracy and may ignore the request;
+- iPhone: **Always** location access and Background App Refresh on;
+- the app can receive push notifications (the request arrives as a silent notification).
+
 ### Someone who won't install OwnTracks
 
 They can be located by a tracker Home Assistant already has instead: **Google Maps location sharing**, the

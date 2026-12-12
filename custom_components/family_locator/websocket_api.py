@@ -23,6 +23,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     for cmd in (
         ws_members, ws_track, ws_add, ws_update, ws_remove, ws_invite, ws_revoke, ws_watch,
         ws_access_list, ws_access_set, ws_hidden_set, ws_sources, ws_set_source, ws_findmy_link, ws_findmy_stop,
+        ws_request_update,
     ):
         websocket_api.async_register_command(hass, cmd)
 
@@ -308,3 +309,15 @@ async def ws_findmy_stop(hass: HomeAssistant, connection, msg: dict[str, Any]) -
         return connection.send_error(msg["id"], "not_found", "Unknown member")
     await fl.findmy.async_stop(msg["member"])
     connection.send_result(msg["id"], fl.member_info(msg["member"]))
+
+
+@websocket_api.websocket_command({vol.Required("type"): "family_locator/request_update", vol.Required("member"): str})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_request_update(hass: HomeAssistant, connection, msg: dict[str, Any]) -> None:
+    fl = _fl(hass)
+    if fl is None:
+        return _not_ready(connection, msg)
+    if msg["member"] not in fl.members:
+        return connection.send_error(msg["id"], "not_found", "Unknown member")
+    connection.send_result(msg["id"], await fl.async_request_update(msg["member"]))
