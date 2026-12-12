@@ -103,6 +103,7 @@ class FamilyLocator:
         self._recent: dict[str, deque] = {}
         self._pending: dict[str, list[dict[str, Any]]] = {}
         self.watch_until: dict[str, float] = {}
+        self._asked: dict[str, float] = {}       # when someone last pressed "ask for location"
         self._rechecked: dict[str, float] = {}   # when we last woke the phone's Home Assistant app
         self._unreachable: dict[str, float] = {}  # phone didn't answer a check since this time
         self.drive: dict[str, dict[str, Any]] = {}  # drive home by road, per member
@@ -303,6 +304,38 @@ class FamilyLocator:
         self.hass.async_create_task(
             self.hass.services.async_call("notify", svc, {"message": "command_update_sensors"}, blocking=False)
         )
+
+    ASK_COOLDOWN = 60  # seconds between manual "ask for location" requests per person
+
+    async def async_request_update(self, mid: str) -> dict[str, Any]:
+        """Ask a quiet phone for a fresh location now. Returns which ways were tried.
+
+        The Home Assistant app on the phone is asked for a new location (OwnTracks can't be asked
+        from outside; "command_update_sensors" would skip unchanged values and report no location),
+        and an iPhone set up with Find My is asked for a fresh fix.
+        """
+        m = self.members[mid]
+        now = time.time()
+        if now - self._asked.get(mid, 0) < self.ASK_COOLDOWN:
+            return {"via": [], "cooldown": True}
+        via: list[str] = []
+        svc, _alive, _b, _bt = self._companion(m)
+        if svc:
+            self._rechecked[mid] = now  # same "asked, waiting for an answer" bookkeeping as the automatic recheck
+            await self.hass.services.async_call(
+                "notify", svc,
+                {"message": "request_location_update", "data": {"ttl": 0, "priority": "high"}},  # high priority wakes a dozing Android
+                blocking=False,
+            )
+            via.append("app")
+        f = m.get("findmy")
+        if self.findmy and f and f.get("state") == "ok" and mid not in self.findmy._busy:
+            self.findmy._busy.add(mid)
+            self.hass.async_create_task(self.findmy._check(mid, True))
+            via.append("findmy")
+        if via:
+            self._asked[mid] = now
+        return {"via": via, "cooldown": False}
 
     # ---------- drive home by road ----------
     ROUTERS = (
